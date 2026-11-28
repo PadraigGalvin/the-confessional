@@ -182,6 +182,78 @@ textarea:user-invalid {
 }
 .level-fill.is-clipping { background: var(--rec); }
 
+/* --- Guests: the link to send, and who has recorded so far (online mode) --- */
+
+.guests { padding-block-end: 3rem; }
+.field-title {
+  margin: 0;
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+.copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  width: 100%;
+}
+.copy-row input { flex: 1 1 20rem; width: auto; }
+code {
+  padding: 0.1em 0.35em;
+  background: rgb(255 255 255 / 0.1);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.table-scroll { width: 100%; overflow-x: auto; }
+.recordings {
+  width: 100%;
+  min-width: 40rem; /* scrolls sideways on a phone rather than squeezing the answers into a column */
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.recordings th {
+  padding: 0.5rem 1.25rem 0.5rem 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.25);
+  color: var(--paper-dim);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.recordings td {
+  padding: 0.65rem 1.25rem 0.65rem 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.1);
+  vertical-align: top;
+}
+.recordings td:first-child { white-space: nowrap; }
+.recordings .tagline {
+  display: block;
+  color: var(--paper-dim);
+  font-size: 0.875rem;
+}
+.clip-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.clip-links a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  color: var(--paper);
+  font-weight: 600;
+  text-decoration: none;
+}
+.clip-links a:hover,
+.clip-links a:focus-visible {
+  outline: 0;
+  background: var(--pink);
+  color: var(--ink);
+}
+
 /* --- Buttons and the save bar --- */
 
 .button {

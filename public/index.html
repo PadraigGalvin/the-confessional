@@ -42,6 +42,8 @@
       <div class="strip">
         <h1 class="title" data-text="startTitle"></h1>
         <p class="note" id="start-note"></p>
+        <!-- Only on phones held upright (see style.css): the film is landscape. -->
+        <p class="note rotate-hint" data-text="rotateHint"></p>
       </div>
       <form id="start-form" autocomplete="off">
         <div class="lower-third is-form">
@@ -78,7 +80,9 @@
     <section class="screen" id="screen-thanks" hidden>
       <div class="wrap">
         <h1 class="wrap-title" id="thanks-title"></h1>
-        <p class="wrap-note" id="thanks-note"></p>
+        <p class="wrap-note" id="thanks-note" aria-live="polite"></p>
+        <!-- Online only, once everything has been sent. -->
+        <button type="button" class="pill" id="record-more" data-text="recordMore" hidden></button>
       </div>
     </section>
 
@@ -88,7 +92,7 @@
         <p class="strip-text" id="error-message"></p>
       </div>
       <div class="actions">
-        <a class="pill" href="/settings"><span data-text="settings"></span> <kbd>Ctrl+,</kbd></a>
+        <a class="pill" id="error-settings" href="/settings"><span data-text="settings"></span> <kbd>Ctrl+,</kbd></a>
         <button type="button" class="pill" id="retry-button" data-text="retry"></button>
       </div>
     </section>

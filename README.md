@@ -4,6 +4,8 @@ A webcam confession booth for a birthday weekend, styled like a reality TV talki
 
 It runs on one computer (Linux or Windows): a small Node server writes the recordings to disk, and Chrome shows the booth full-screen.
 
+For a birthday without a party, it can also run as a website: friends get a link and record on their own phone or laptop, whenever suits them, before the day. See [Running it online](#running-it-online).
+
 ## You'll need
 
 - [Node.js](https://nodejs.org) 20 or newer (22 or newer to make the film)
@@ -58,6 +60,7 @@ The page saves to `config.json` and `questions.txt`, which you can also edit by 
 | `cameraName` / `microphoneName` | `""` | Part of a device name to use instead of the system default, e.g. `"C920"`. The settings page saves the full name |
 | `host` / `port` | `127.0.0.1` / `3000` | Where the server listens |
 | `recordingsDir` | `"recordings"` | Where clips are saved |
+| `mode` | `"booth"` | `"booth"` for one computer at a party, or `"online"` for a website guests open on their own devices (see [Running it online](#running-it-online)) |
 
 Add questions to `questions.txt`, one per line, in French then English with a `|` between them:
 
@@ -78,9 +81,9 @@ Lines starting with `#` are ignored. The `[funny]`, `[cute]` and `[last]` lines 
 - When the birthday person is in the booth, questions with `{birthday}` in them are skipped, so nobody asks them to describe themselves in three words. The booth spots them by name: a name (or one of the names in a group, like "Sam & Jo") that matches `birthdayName`, ignoring case and accents. A surname after it still counts.
 - If a section runs short, for example for the birthday person, the gaps are filled from the other `[funny]` and `[cute]` questions, so everyone still gets the full number. If a section in `questionMix` has no questions at all, the server logs a warning.
 
-Both files are re-read for every new guest, so you can change them while the booth is running. A new camera or mic takes effect when the booth reloads, which it does after every guest (or press F5). The exceptions are `host`, `port` and `recordingsDir`, which need a restart. They and `languages` aren't on the settings page.
+Both files are re-read for every new guest, so you can change them while the booth is running. A new camera or mic takes effect when the booth reloads, which it does after every guest (or press F5). The exceptions are `host`, `port`, `recordingsDir` and `mode`, which need a restart. They and `languages` aren't on the settings page.
 
-Anyone who can open the booth's address can change its settings. With the default `host` of `127.0.0.1`, that's only this computer.
+Anyone who can open the booth's address can change its settings. With the default `host` of `127.0.0.1`, that's only this computer. Online, only the organiser's code opens them.
 
 ## What gets saved
 
@@ -94,10 +97,88 @@ recordings/
     ...
 ```
 
-- **`session.json`** records the names, tagline and language, plus each question as asked and in every language, with its section, start and end times, the duration, and how it ended: `next`, `timer` or `escape`.
+- **`session.json`** records the names, tagline and language, plus each question as asked and in every language, with its section, start and end times, the duration, and how it ended: `next`, `timer` or `escape`. Its `status` says how the session ended: `completed`, `ended-early` (Esc, or the camera failed), `abandoned` (the page was closed partway through, and nothing came for 10 minutes) or `interrupted` (the server stopped mid-session). Whatever was recorded is kept in every case, and goes in `index.csv`.
 - **`index.csv`** opens in Excel or a spreadsheet app. The `question` column has the question as the guest was asked it, and `question_all_languages` has the whole line, French and English. Sort by `question_all_languages` to build "everyone answers X" montages, with French and English answers to the same question together. The `language` column says which language each guest picked. The `tagline` column has what each guest typed for their name tag, ready for lower thirds in the edit. Filter the `section` column to `last` to find every guest's nice message for the end of the film.
 
 Video is uploaded in 2-second chunks while recording. If the browser or computer crashes, you lose at most the last couple of seconds.
+
+## Running it online
+
+For a birthday without a party, the booth can be a website instead. You send friends a link, they record on their own phone or laptop whenever suits them before the day, and you make the film from what comes in, as usual. It needs a server with a web address, because browsers only allow the camera over HTTPS.
+
+### What guests see
+
+- The link (like `https://booth.galvin.io/?code=k7qp-x3mf`) opens straight onto the booth. Without the code in the link, they get a "Got the code?" screen and type it in. Either way, their browser remembers it for four months.
+- The booth starts in their browser's language, if it speaks it, with the language switch as before.
+- The rest is the same: a name, a tagline, then the questions. On a phone held upright, the start screen asks them to turn it sideways, as the film is landscape.
+- Answers upload while they're being recorded. On a slow connection, the "That's a wrap" screen shows how much is left to send and asks them not to close the page. The browser also asks before closing it. If the connection drops, the booth keeps trying for about 6 minutes.
+- Once everything is sent, they can close the page, or record more answers as a new session.
+- Anyone who closes the page partway through keeps what they recorded: after 10 minutes the session is closed as `abandoned`, and its clips go in `index.csv` with everyone else's.
+
+It has been tested in Chrome, on phone and computer screen sizes. Up-to-date Edge, Safari and Firefox can all record video too, but try Safari on an iPhone yourself before sending the link out.
+
+### The codes
+
+There are two, in `access.json`, made up the first time the server starts:
+
+- The **guest code** opens the booth.
+- The **organiser's code** opens the booth, the settings page and the recordings.
+
+When the server starts, it prints both links. On the server, `sudo journalctl -u confession-booth | grep link` shows them again, and the settings page has the guest link with a **Copy** button.
+
+Codes ignore capitals, spaces and dashes. To choose your own, edit `access.json` (the guest code needs at least 6 letters or digits, the organiser's at least 10), then restart the booth. Changing a code signs out everyone who used the old one, and the old link stops working. After 10 wrong codes, an address has to wait 15 minutes.
+
+`access.json` is ignored by git, and on the server it sits in the data folder, away from the code.
+
+### Setting up the server
+
+These steps are for an Ubuntu server with systemd. Only the booth itself runs there: ffmpeg, Chrome and making the film stay on your computer.
+
+1. **Point a subdomain at the server**, like `booth.galvin.io`: an `A` record with the server's IPv4 address, and an `AAAA` record for IPv6 if it has one.
+2. **Install Node.js 20 or newer.** Check with `node --version`. If Ubuntu's own package is new enough, `sudo apt install nodejs` will do. Otherwise, use [NodeSource](https://github.com/nodesource/distributions). The service expects it at `/usr/bin/node`.
+3. **Put the code in `/opt/confession-booth`**, with `sudo git clone <this repo> /opt/confession-booth`.
+4. **Start the booth.** In `deploy/confession-booth.service`, set `BOOTH_URL` to your address, then:
+   ```
+   sudo cp /opt/confession-booth/deploy/confession-booth.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now confession-booth
+   sudo journalctl -u confession-booth
+   ```
+   The log shows the two links. The booth runs as its own user, can only write to its data folder, restarts if it crashes, and starts when the server boots. It only listens on `127.0.0.1:3000`, so nothing outside the server can reach it except through the next step.
+5. **Add HTTPS** with a reverse proxy, which gets a free certificate from Let's Encrypt:
+   - **Caddy**, if nothing else on the server uses ports 80 and 443: `sudo apt install caddy`, put your subdomain in `deploy/Caddyfile`, copy it to `/etc/caddy/Caddyfile`, then `sudo systemctl reload caddy`. Caddy gets and renews the certificate by itself.
+   - **nginx**, if it already serves other sites: follow the steps at the top of `deploy/nginx.conf`, ending with `sudo certbot --nginx -d booth.galvin.io`. Keep its `client_max_body_size` line: without it, nginx turns away bigger pieces of video, which breaks the rest of that answer.
+
+   If the firewall is on, open the web ports: `sudo ufw allow 80,443/tcp`.
+6. **Try it.** Open the organiser link, set the birthday name and questions, and check that the questions suit a video recorded at home rather than a party. Then record a test session on your phone and watch it from the settings page. Test sessions can stay: just leave them out of the running order.
+
+The data folder, `/var/lib/confession-booth`, holds `config.json`, `questions.txt`, `access.json` and `recordings/`. It starts with a copy of the repo's `config.json` and `questions.txt`. After that, the settings page edits the copies there, so updating the code never touches them.
+
+The service file sets what needs a restart to change: `BOOTH_MODE`, `BOOTH_HOST`, `BOOTH_PORT`, `BOOTH_URL` (only used for the links in the log), `BOOTH_DATA_DIR` and `TZ` (the time zone for session folder names). After editing it, run `sudo systemctl daemon-reload && sudo systemctl restart confession-booth`.
+
+**Updating the code:** `cd /opt/confession-booth && sudo git pull && sudo systemctl restart confession-booth`. Check the settings page first: if someone shows as "Recording now", wait for them to finish. A restart closes their session as `interrupted`. What they'd already sent is kept, but the rest of their answers won't save.
+
+**Video quality:** guests upload while they record, so 2.5 Mbps needs about 2.7 Mbps of upload speed to keep up. Many home connections have less, and they'll wait at the end while the rest is sent. 1.5 Mbps on the settings page is a good compromise.
+
+### Keeping an eye on it
+
+The settings page, opened with the organiser's code, lists everyone who has recorded so far, newest first, with their tagline and language. It also says if they left partway through. Click an answer's number to watch it.
+
+### Getting the clips for the film
+
+On your computer, in this folder:
+
+```
+npm run pull -- https://booth.galvin.io --to recordings-mae
+```
+
+It asks for the organiser's code (or set `BOOTH_ADMIN_CODE`), then downloads every clip it doesn't have yet into `recordings-mae/`, with the same layout as `recordings/`. Run it as often as you like: it only downloads what's new or changed, and never deletes anything on your computer. Sessions still being recorded are left for next time.
+
+Then set `"recordingsDir": "recordings-mae"` in your `config.json`, and make the film as usual with `npm run compile`. If you changed the birthday name on the server, change it in your `config.json` too: the film uses this computer's settings.
+
+`pull` adds new clips to the folder's `index.csv` without touching the rows already there, so it's safe to pull into a folder that already has other clips. Keeping each birthday in its own folder keeps their films apart.
+
+Clips from phones held upright are portrait. The film keeps the whole picture, so they show with black bars at the sides.
 
 ## Making the film
 

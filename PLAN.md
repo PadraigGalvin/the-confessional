@@ -28,10 +28,13 @@ confession-booth/
     app.js              # state machine + recorder + chunk upload queue + language switch
     strings.js          # every piece of guest-facing and film text, in French and English (shared with server and compile)
     media.js            # getUserMedia constraints, device matching, camera error messages (shared)
-    settings.html/.css/.js  # /settings: edit config.json + questions.txt, camera preview, mic level meter
+    settings.html/.css/.js  # /settings: edit config.json + questions.txt, camera preview, mic level meter; online, the guest link + who has recorded
+    access.html/.js     # online mode: the "Got the code?" page, shown in place of the booth or settings until the code is in
     fonts/              # Barlow + Barlow Condensed (bundled so the booth works offline)
+  deploy/               # online mode: systemd service, Caddyfile and nginx config for the server
   scripts/
     start-booth.js      # start + supervise server, then Chrome/Edge kiosk with dedicated profile
+    pull.js             # online mode: download new recordings from the server, merging index.csv
     prep-for-edit.js    # post-weekend: ffmpeg batch-transcode to constant-frame-rate H.264/AAC MP4
     compile.js          # post-weekend: running order spreadsheet -> finished film (see below)
     graphics/graphics.html  # the film's graphics, drawn with public/style.css
@@ -97,6 +100,17 @@ The helper scripts are Node rather than bash, so the same scripts run on Windows
 4. When the browser exits (Alt+F4), it stops the server.
 
 The README covers disabling the OS screensaver/suspend and checking free disk space (about 1.2 GB per hour of footage).
+
+## Online mode (`mode: "online"` / `BOOTH_MODE=online`)
+For a birthday without a party: the same booth as a website, so friends record on their own phones and laptops before the day. Decisions made with the user: one shared guest link that also works as a typed code (rather than one link per guest), a separate organiser code, and their own Ubuntu VPS with a subdomain and Let's Encrypt, so no Docker or hosting platform.
+
+- **Deployment:** `server.js` runs under systemd (`deploy/confession-booth.service`: `DynamicUser`, `ProtectSystem=strict`, writes only to its `StateDirectory`) on `127.0.0.1`, behind Caddy or nginx for HTTPS, which `getUserMedia` needs. `BOOTH_DATA_DIR` moves `config.json`, `questions.txt`, `access.json` and `recordings/` out of the code, seeded from the repo's copies on first start, so `git pull` never conflicts with the settings page. `BOOTH_MODE`/`BOOTH_HOST`/`BOOTH_PORT` override `config.json`; `mode` isn't in `DEFAULTS`, so saving the settings never writes it.
+- **Access:** `access.json` holds `guestCode` and `adminCode` (generated on first start, `0600`, gitignored). `POST /api/access {code}` sets an HttpOnly, SameSite=Lax cookie `role.HMAC(code, role)`, `Secure` behind HTTPS. Changing a code invalidates its cookies with no session store. It never downgrades an organiser who enters the guest code. Codes are compared case/space/dash-insensitively via SHA-256 digests and `timingSafeEqual`. Wrong codes: 10 per address per 15 minutes, each delayed 1 s. The address is the last `X-Forwarded-For` entry, believed only when listening on loopback, where only the local proxy can connect.
+- **Gating:** `/` and `/settings` are gated on the resolved file path (so `//index.html` and `/%69ndex.html` are covered) and answered with `access.html` (401, `no-store`) at the same URL, so a reload after the code lands on the real page. `access.js` POSTs a `?code=` from the link, then `location.replace`s it out of the URL. Every API route needs a role: guest for `GET /api/settings` and `/api/session…`, organiser for settings and question writes, `/api/recordings` and `GET /api/access` (the guest code, for the link on the settings page). Static assets stay open. Booth mode treats everyone as the organiser, as before.
+- **Recordings API:** `GET /api/recordings` lists sessions (newest first, with clips) and downloadable files (size + mtime), leaving out the folders of in-progress sessions. `GET /api/recordings/<folder>/<file>` serves single byte ranges, which Safari needs to play video. `scripts/pull.js` signs in with the organiser code, skips files whose size and mtime match, writes via `.part` + rename, sets the server's mtime, and merges `index.csv` by `file` instead of overwriting it (the user's local `recordings/` already holds another party's index).
+- **Session lifecycle (both modes):** sessions track `lastActivity`; a sweep every minute closes any idle for 10 minutes as `abandoned` (tab closed mid-session), and at startup any `session.json` still `in-progress` is closed as `interrupted`. Both append to `index.csv`, because compile only reads that.
+- **Guest page:** `settings.mode` switches `app.js` to online behaviour: `stringsFor(language, true)` lays each language's `online` overrides over its strings (device-neutral wording, "check your internet connection"). The language starts from `navigator.languages`, the camera ignores `cameraName`/`microphoneName` and asks for `facingMode: "user"`, and uploads retry 30 times with exponential backoff capped at 15 s (about 6 minutes). The wrap screen shows the bytes still pending until the session is finalised, then "Record more answers". It warns `beforeunload` while anything is unsent, stops the camera once the recorders stop, and doesn't reload.
+- **Phones:** minimum font sizes via `max(calc(n * var(--u)), Npx)` (16px on the tagline input, or iOS zooms on focus) leave the kiosk unchanged. A narrow-portrait layout stacks the strip under the bug and language switch, and puts buttons under a full-width name tag. A rotate hint shows on `(orientation: portrait) and (pointer: coarse)`, and keyboard hints are hidden on `(hover: none)`.
 
 ## Compilation film (`scripts/compile.js`)
 Goal: at the end of the weekend, the film is one spreadsheet edit and one command away.

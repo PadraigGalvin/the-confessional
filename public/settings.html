@@ -16,26 +16,56 @@
       <a class="button is-secondary" href="/">Back to booth</a>
     </header>
 
+    <!-- Online mode only: the link to send guests, and who has recorded so far. -->
+    <fieldset class="section guests" id="guests" hidden>
+      <legend>Guests</legend>
+
+      <div class="field">
+        <label for="guest-link">Guest link</label>
+        <p class="hint" id="guest-link-hint">Send this to everyone. The code is in it, so it opens straight onto the booth. Anyone who only has the address can type the code instead: <strong id="guest-code"></strong>. To change the code, edit access.json on the server and restart the booth.</p>
+        <div class="copy-row">
+          <input id="guest-link" readonly aria-describedby="guest-link-hint">
+          <button type="button" class="button is-secondary" id="copy-link">Copy</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <h2 class="field-title">Recorded so far</h2>
+        <p class="hint" id="recordings-summary" role="status">Loading…</p>
+        <div class="table-scroll">
+          <table class="recordings" id="recordings" hidden>
+            <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Language</th><th scope="col">Answers</th><th scope="col">Notes</th></tr></thead>
+            <tbody id="recordings-body"></tbody>
+          </table>
+        </div>
+        <p class="hint">Click an answer's number to watch it. To copy everything to your computer for the film, run <code id="pull-command"></code> there.</p>
+        <button type="button" class="button is-secondary" id="refresh-recordings">Refresh</button>
+      </div>
+    </fieldset>
+
     <div class="columns">
       <fieldset class="section">
         <legend>Recording</legend>
 
-        <div class="monitor">
-          <video class="monitor-video" id="preview" autoplay muted playsinline aria-label="Preview of the selected camera"></video>
-          <p class="monitor-message" id="preview-message">Waking up the camera…</p>
-        </div>
-        <p class="hint">Mirrored, the way guests see themselves. The recordings aren't flipped.</p>
+        <!-- The booth computer's own camera and mic. Online, guests use their own, so this is hidden. -->
+        <div class="section devices" id="devices">
+          <div class="monitor">
+            <video class="monitor-video" id="preview" autoplay muted playsinline aria-label="Preview of the selected camera"></video>
+            <p class="monitor-message" id="preview-message">Waking up the camera…</p>
+          </div>
+          <p class="hint">Mirrored, the way guests see themselves. The recordings aren't flipped.</p>
 
-        <div class="field">
-          <label for="cameraName">Camera</label>
-          <select id="cameraName" name="cameraName"><option value="">System default</option></select>
-        </div>
+          <div class="field">
+            <label for="cameraName">Camera</label>
+            <select id="cameraName" name="cameraName"><option value="">System default</option></select>
+          </div>
 
-        <div class="field">
-          <label for="microphoneName">Microphone</label>
-          <select id="microphoneName" name="microphoneName" aria-describedby="mic-hint"><option value="">System default</option></select>
-          <div class="level" aria-hidden="true"><div class="level-fill" id="mic-level"></div></div>
-          <p class="hint" id="mic-hint">With the room quiet, the bar should stay low. Talk from where guests will stand and it should jump with your voice. If it's high even when nobody's talking, turn down the input volume in your computer's sound settings.</p>
+          <div class="field">
+            <label for="microphoneName">Microphone</label>
+            <select id="microphoneName" name="microphoneName" aria-describedby="mic-hint"><option value="">System default</option></select>
+            <div class="level" aria-hidden="true"><div class="level-fill" id="mic-level"></div></div>
+            <p class="hint" id="mic-hint">With the room quiet, the bar should stay low. Talk from where guests will stand and it should jump with your voice. If it's high even when nobody's talking, turn down the input volume in your computer's sound settings.</p>
+          </div>
         </div>
 
         <div class="field">

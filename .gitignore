@@ -1,4 +1,5 @@
 node_modules/
+access.json
 recordings/
 recordings-for-edit/
 compilation/

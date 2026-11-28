@@ -13,6 +13,7 @@
     "prep": "node scripts/prep-for-edit.js",
     "compile": "node scripts/compile.js",
     "export": "node scripts/compile.js --export",
-    "transcribe": "node scripts/transcribe.js"
+    "transcribe": "node scripts/transcribe.js",
+    "pull": "node scripts/pull.js"
   }
 }

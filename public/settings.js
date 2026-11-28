@@ -22,6 +22,15 @@ let audioContext = null;
 let meter = null; // { source, frame }
 let dirty = false;
 let languages = ['en']; // from config.json: the columns of questions.txt, the first being the default
+let online = false; // mode "online": guests use their own devices, and this page shows the guest link
+
+// How a session ended, when it's worth a note. Completed sessions get none.
+const SESSION_NOTES = {
+  'in-progress': 'Recording now',
+  'ended-early': 'Ended early',
+  abandoned: 'Left partway through',
+  interrupted: 'Cut off by a server restart',
+};
 
 // --- Small helpers ---
 
@@ -148,6 +157,84 @@ function updateQuestionCount() {
       (perGuest ? ` Each guest gets ${describeCounts(mix)}, picked at random.` : '');
 }
 
+// --- Guests (online mode) ---
+
+async function showGuestLink() {
+  const { guestCode } = await requestJson('/api/access');
+  $('guest-link').value = `${location.origin}/?code=${encodeURIComponent(guestCode)}`;
+  $('guest-code').textContent = guestCode;
+  $('pull-command').textContent = `npm run pull -- ${location.origin}`;
+}
+
+function formatWhen(iso) {
+  return new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function clipLinks(session) {
+  const box = document.createElement('div');
+  box.className = 'clip-links';
+  for (const clip of session.clips) {
+    const link = document.createElement('a');
+    link.href = `/api/recordings/${encodeURIComponent(session.folder)}/${encodeURIComponent(clip.file)}`;
+    link.target = '_blank';
+    link.textContent = clip.index;
+    link.title = clip.durationSec ? `${clip.question} (${Math.round(clip.durationSec)} s)` : clip.question;
+    link.setAttribute('aria-label', `Answer ${clip.index}: ${link.title}`);
+    box.append(link);
+  }
+  return box;
+}
+
+function cell(...content) {
+  const td = document.createElement('td');
+  td.append(...content);
+  return td;
+}
+
+async function showRecordings() {
+  let sessions;
+  try {
+    ({ sessions } = await requestJson('/api/recordings'));
+  } catch (err) {
+    $('recordings-summary').textContent = `Couldn't load the recordings (${err.message}).`;
+    return;
+  }
+  const withClips = sessions.filter((session) => session.clips.length > 0);
+  const answers = withClips.reduce((total, session) => total + session.clips.length, 0);
+  const seconds = withClips.flatMap((session) => session.clips).reduce((total, clip) => total + (clip.durationSec ?? 0), 0);
+  $('recordings-summary').textContent = withClips.length === 0
+    ? 'Nobody yet.'
+    : `${withClips.length} session${withClips.length === 1 ? '' : 's'}, ${answers} answer${answers === 1 ? '' : 's'}, ` +
+      `about ${Math.max(1, Math.round(seconds / 60))} minute${Math.round(seconds / 60) > 1 ? 's' : ''} in all.`;
+  $('recordings').hidden = withClips.length === 0;
+  $('recordings-body').replaceChildren(...withClips.map((session) => {
+    const who = document.createElement('span');
+    who.textContent = session.name;
+    const tagline = document.createElement('span');
+    tagline.className = 'tagline';
+    tagline.textContent = session.tagline ?? '';
+    const row = document.createElement('tr');
+    row.append(
+      cell(formatWhen(session.startedAt)),
+      cell(who, tagline),
+      cell(languageName(session.language)),
+      cell(clipLinks(session)),
+      cell(SESSION_NOTES[session.status] ?? ''),
+    );
+    return row;
+  }));
+}
+
+$('copy-link').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('guest-link').value);
+    $('copy-link').textContent = 'Copied';
+  } catch {
+    $('guest-link').select(); // the clipboard needs HTTPS; select it for Ctrl+C instead
+  }
+});
+$('refresh-recordings').addEventListener('click', showRecordings);
+
 // --- Camera, mic and preview ---
 
 // Options are labelled and valued by device name, which is what config.json stores.
@@ -262,7 +349,7 @@ form.addEventListener('submit', async (event) => {
     await requestJson('/api/settings', { method: 'PUT', body: readForm() });
     await requestJson('/api/questions', { method: 'PUT', body: { text: $('questions').value } });
     dirty = false;
-    setStatus('Saved. Go back to the booth to use the new settings.');
+    setStatus(online ? 'Saved. Guests get the new settings from their next session.' : 'Saved. Go back to the booth to use the new settings.');
   } catch (err) {
     setStatus(`Not saved: ${err.message}`, true);
   } finally {
@@ -297,6 +384,22 @@ async function init() {
   fillForm(settings, questions);
   $('save-button').disabled = false;
   setStatus('');
+
+  // Online, guests use their own camera and mic, and the wrap screen waits for them
+  // to leave, so those settings are hidden. The guest link and recordings show instead.
+  online = settings.mode === 'online';
+  if (online) {
+    // Kept as they are, so saving doesn't clear them.
+    fillDeviceSelect($('cameraName'), [], 'videoinput', settings.cameraName);
+    fillDeviceSelect($('microphoneName'), [], 'audioinput', settings.microphoneName);
+    $('devices').hidden = true;
+    $('thankYouSeconds').closest('.field').hidden = true;
+    $('videoMbps-hint').append(' Guests upload while they record, so 1.5 suits slower connections.');
+    $('guests').hidden = false;
+    showGuestLink().catch((err) => setStatus(`Couldn't load the guest link (${err.message}).`, true));
+    showRecordings();
+    return;
+  }
 
   // Only secure pages (like localhost) get the camera, so not this page opened from another computer.
   if (!navigator.mediaDevices) {

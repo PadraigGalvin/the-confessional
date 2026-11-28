@@ -1,9 +1,13 @@
 // Confession booth front end: camera preview, session flow, and per-question
 // recording. Each question is its own MediaRecorder, streamed to the server in
 // small chunks so a crash loses at most a couple of seconds.
+//
+// In online mode, guests are on their own phone or laptop, over their own internet:
+// uploads keep retrying for minutes, the wrap screen waits until everything has been
+// sent, and the page stays there instead of resetting for the next guest.
 
 import { cameraErrorMessage, findDevice, mediaConstraints } from './media.js';
-import { STRINGS } from './strings.js';
+import { STRINGS, stringsFor } from './strings.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,9 +24,14 @@ const MIME_CANDIDATES = [
 ];
 const CHUNK_MS = 2000;
 const NEXT_GUARD_MS = 1000; // ignore Next this soon after a question appears, so a double-press can't skip one
-const UPLOAD_ATTEMPTS = 3;
+// The booth's server is on the same computer, so a chunk that fails three times won't
+// get through. Online, a guest's wifi can drop for a while, so keep trying for about 6 minutes.
+const UPLOAD_ATTEMPTS = { booth: 3, online: 30 };
+const UPLOAD_RETRY_MAX_MS = 15000;
+const PROGRESS_MS = 500;
 const HURRY_SECONDS = 10;
 const SCREENS = ['loading', 'start', 'countdown', 'question', 'thanks', 'error'];
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 const booth = document.querySelector('.booth');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -31,8 +40,12 @@ let settings = null;
 let stream = null;
 let mimeType = '';
 let session = null;
+// Until the settings arrive, a booth that isn't on this computer is taken to be online,
+// so "can't reach the server" says the right thing.
+let online = !LOCAL_HOSTS.has(location.hostname);
 let language = 'en'; // the guest's language, picked on the start screen
 let text = STRINGS.en; // everything on screen, in that language
+const uploads = { pendingBytes: 0, lost: 0 }; // recorded but not yet on the server, and given up on
 
 // --- Small helpers ---
 
@@ -66,7 +79,7 @@ function formatSeconds(total) {
 // screen's text that depends on the settings.
 function setLanguage(code) {
   language = STRINGS[code] ? code : 'en';
-  text = STRINGS[language];
+  text = stringsFor(language, online);
   document.documentElement.lang = language;
   for (const el of document.querySelectorAll('[data-text]')) el.textContent = text[el.dataset.text];
   for (const el of document.querySelectorAll('[data-text-placeholder]')) el.placeholder = text[el.dataset.textPlaceholder];
@@ -74,7 +87,7 @@ function setLanguage(code) {
   for (const button of $('language-switch').children) button.setAttribute('aria-pressed', String(button.lang === language));
   if (settings) {
     $('tagline').placeholder = text.taglinePlaceholder(settings.birthdayName);
-    $('start-note').textContent = text.startNote(settings.questionsPerSession, settings.maxSecondsPerQuestion);
+    $('start-note').textContent = text.startNote(settings.questionsPerSession, settings.maxSecondsPerQuestion, settings.birthdayName);
   }
 }
 
@@ -100,8 +113,15 @@ function buildLanguageSwitch(languages) {
 
 // Device labels are only readable once permission is granted, so open the
 // defaults first, then switch if config.json names a specific camera or mic.
+// Online, the camera and mic in config.json are the organiser's, not the guest's,
+// so guests get their own defaults, with the selfie camera on a phone.
 async function startCamera() {
-  stream = await navigator.mediaDevices.getUserMedia(mediaConstraints());
+  stream = await navigator.mediaDevices.getUserMedia(mediaConstraints(undefined, undefined, online ? 'user' : undefined));
+  if (online) {
+    $('preview').srcObject = stream;
+    watchForDisconnect();
+    return;
+  }
 
   const devices = await navigator.mediaDevices.enumerateDevices();
   const labels = (kind) => devices.filter((d) => d.kind === kind).map((d) => `"${d.label}"`).join(', ');
@@ -122,9 +142,18 @@ async function startCamera() {
   }
 
   $('preview').srcObject = stream;
+  watchForDisconnect();
+}
+
+function watchForDisconnect() {
   for (const track of stream.getTracks()) {
     track.addEventListener('ended', () => fail(text.errorDisconnected));
   }
+}
+
+// Turns the camera light off once the guest is done. stop() doesn't fire `ended`.
+function stopCamera() {
+  for (const track of stream?.getTracks() ?? []) track.stop();
 }
 
 async function keepScreenAwake() {
@@ -138,24 +167,30 @@ async function keepScreenAwake() {
 
 // --- Recording ---
 
+// True once the chunk is on the server, false if it was given up on.
 async function uploadChunk(sessionId, clipNumber, seq, blob, type) {
-  for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++) {
+  const attempts = UPLOAD_ATTEMPTS[online ? 'online' : 'booth'];
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const res = await fetch(`/api/session/${sessionId}/clip/${clipNumber}/chunk?seq=${seq}`, {
         method: 'POST',
         headers: { 'Content-Type': type },
         body: blob,
       });
-      if (res.ok) return;
+      if (res.ok) return true;
       const { error } = await res.json().catch(() => ({}));
       // 4xx won't fix itself on retry (e.g. the server restarted and forgot the session).
-      if (res.status < 500) return console.error(`Chunk ${seq} of clip ${clipNumber} rejected: ${error ?? res.status}`);
+      if (res.status < 500) {
+        console.error(`Chunk ${seq} of clip ${clipNumber} rejected: ${error ?? res.status}`);
+        return false;
+      }
     } catch (err) {
       console.warn(`Chunk ${seq} of clip ${clipNumber} failed (attempt ${attempt}):`, err.message);
     }
-    await sleep(500 * attempt);
+    if (attempt < attempts) await sleep(Math.min(500 * 2 ** (attempt - 1), UPLOAD_RETRY_MAX_MS));
   }
   console.error(`Gave up uploading chunk ${seq} of clip ${clipNumber}`);
+  return false;
 }
 
 function startClip(sessionId, clipNumber) {
@@ -166,23 +201,31 @@ function startClip(sessionId, clipNumber) {
   });
   const startedAt = new Date().toISOString();
   let seq = 0;
-  let uploads = Promise.resolve(); // sequential, so chunks are appended in order
+  let queue = Promise.resolve(); // sequential, so chunks are appended in order
 
   recorder.addEventListener('dataavailable', (event) => {
     if (event.data.size === 0) return;
     const chunkSeq = seq++;
-    uploads = uploads.then(() => uploadChunk(sessionId, clipNumber, chunkSeq, event.data, recorder.mimeType || mimeType));
+    const { size } = event.data;
+    uploads.pendingBytes += size;
+    queue = queue
+      .then(() => uploadChunk(sessionId, clipNumber, chunkSeq, event.data, recorder.mimeType || mimeType))
+      .then((sent) => {
+        uploads.pendingBytes -= size;
+        if (!sent) uploads.lost += 1;
+      });
   });
   recorder.addEventListener('error', (event) => console.error(`Recorder error on clip ${clipNumber}:`, event.error));
   const stopped = new Promise((resolve) => recorder.addEventListener('stop', resolve, { once: true }));
   recorder.start(CHUNK_MS);
 
   return {
+    stopped,
     async finish(endedBy) {
       const endedAt = new Date().toISOString();
       if (recorder.state !== 'inactive') recorder.stop();
       await stopped;
-      await uploads;
+      await queue;
       await postJson(`/api/session/${sessionId}/clip/${clipNumber}/end`, { startedAt, endedAt, endedBy })
         .catch((err) => console.error(`Could not finish clip ${clipNumber}:`, err.message));
     },
@@ -200,6 +243,7 @@ async function beginSession(name, tagline) {
     questions: data.questions,
     index: -1,
     clip: null,
+    clips: [],
     finishing: [],
     questionShownAt: 0,
     timerInterval: null,
@@ -239,6 +283,7 @@ function showQuestion(index) {
   show('question');
   $('rec-badge').hidden = false;
   session.clip = startClip(session.id, index + 1);
+  session.clips.push(session.clip);
   startTimer(settings.maxSecondsPerQuestion);
 }
 
@@ -311,6 +356,7 @@ async function endSession(status) {
   $('thanks-title').replaceChildren(text.thanksTitle, document.createElement('br'), name);
   const answered = session.index + 1;
   show('thanks');
+  if (online) return wrapUpOnline(finalized, answered);
   for (let left = settings.thankYouSeconds; left > 0; left--) {
     $('thanks-note').textContent = text.thanksNote(answered, left);
     await sleep(1000);
@@ -318,6 +364,22 @@ async function endSession(status) {
   await finalized;
   // A fresh page per session keeps a multi-day run free of leaks and stale state.
   location.reload();
+}
+
+// Online, the guest is alone with a possibly slow connection: say how much is still
+// being sent until it's all on the server, then let them go (or record more).
+async function wrapUpOnline(finalized, answered) {
+  Promise.all(session.clips.map((clip) => clip.stopped)).then(stopCamera);
+  const note = $('thanks-note');
+  const progress = () => { note.textContent = text.thanksSending(uploads.pendingBytes); };
+  progress();
+  const ticker = setInterval(progress, PROGRESS_MS);
+  await finalized;
+  clearInterval(ticker);
+  session.saved = true;
+  note.textContent = uploads.lost > 0 ? text.thanksIncomplete : text.thanksSaved(answered);
+  $('record-more').hidden = false;
+  $('record-more').focus();
 }
 
 function fail(message) {
@@ -356,6 +418,13 @@ $('start-form').addEventListener('submit', async (event) => {
 
 $('next-button').addEventListener('click', () => advance('next'));
 $('retry-button').addEventListener('click', () => location.reload());
+$('record-more').addEventListener('click', () => location.reload());
+
+// Online, closing the tab mid-session or before the last answer is sent loses footage,
+// so the browser asks first.
+addEventListener('beforeunload', (event) => {
+  if (online && (uploads.pendingBytes > 0 || (session && !session.saved))) event.preventDefault();
+});
 
 // Only between guests, so a session is never cut off mid-answer.
 const SETTINGS_SHORTCUT_STATES = ['loading', 'start', 'error'];
@@ -378,19 +447,34 @@ document.addEventListener('keydown', (event) => {
 
 document.addEventListener('visibilitychange', keepScreenAwake);
 
+// Online, guests start in their browser's language when the booth speaks it.
+function preferredLanguage(languages) {
+  if (!online) return languages[0];
+  const browser = navigator.languages.map((tag) => tag.slice(0, 2).toLowerCase());
+  return browser.find((code) => languages.includes(code)) ?? languages[0];
+}
+
 async function init() {
+  $('error-settings').hidden = online;
   setLanguage(document.documentElement.lang);
   keepScreenAwake();
+  let res;
   try {
-    settings = await fetch('/api/settings').then((res) => res.json());
+    res = await fetch('/api/settings');
   } catch {
     return fail(text.errorNoServer);
   }
+  // Signed out, for example because the code was changed: the server shows the code page.
+  if (res.status === 401) return location.reload();
+  if (!res.ok) return fail(text.errorNoServer);
+  settings = await res.json();
+  online = settings.mode === 'online';
+  $('error-settings').hidden = online; // guests can't open the settings
   // The first language in config.json is the default, and names the show.
   const languages = settings.languages.filter((code) => STRINGS[code]);
   if (languages.length === 0) languages.push('en');
   buildLanguageSwitch(languages);
-  setLanguage(languages[0]);
+  setLanguage(preferredLanguage(languages));
 
   mimeType = MIME_CANDIDATES.find((type) => window.MediaRecorder?.isTypeSupported(type)) ?? '';
   if (!mimeType) return fail(text.errorNoRecorder);
@@ -405,7 +489,8 @@ async function init() {
 
   $('show-title').textContent = `${settings.birthdayName} · ${STRINGS[languages[0]].showName}`;
   show('start');
-  $('name').focus();
+  // On a phone, the keyboard would cover the screen before the guest has read it.
+  if (!matchMedia('(pointer: coarse)').matches) $('name').focus();
 }
 
 init();

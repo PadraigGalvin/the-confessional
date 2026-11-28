@@ -1,0 +1,14 @@
+# HTTPS in front of the booth, with Caddy. Caddy gets the Let's Encrypt certificate
+# and renews it by itself. Use this if nothing else on the server uses ports 80 and 443.
+# See "Running it online" in README.md.
+#
+#   sudo apt install caddy
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile     (or add this block to the one there)
+#   sudo systemctl reload caddy
+#
+# Caddy sends the guest's address and https on to the booth, in X-Forwarded-For and
+# X-Forwarded-Proto, by itself. It has no upload size limit, so video chunks get through.
+
+booth.galvin.io {
+	reverse_proxy 127.0.0.1:3000
+}

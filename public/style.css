@@ -70,7 +70,7 @@ body {
   margin: 0;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: calc(1.4 * var(--u));
+  font-size: max(calc(1.4 * var(--u)), 11px);
   line-height: 1;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -120,7 +120,7 @@ body {
   margin: 0;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: calc(1.4 * var(--u));
+  font-size: max(calc(1.4 * var(--u)), 12px);
   line-height: 1;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -150,7 +150,7 @@ body {
   max-width: 46ch;
   margin: calc(0.4 * var(--u)) 0 0;
   font-weight: 500;
-  font-size: calc(1.6 * var(--u));
+  font-size: max(calc(1.6 * var(--u)), 14px);
   line-height: 1.35;
   color: var(--paper-dim);
 }
@@ -196,7 +196,7 @@ body {
   color: var(--paper);
   font-family: var(--font-text);
   font-weight: 600;
-  font-size: calc(1.9 * var(--u));
+  font-size: max(calc(1.9 * var(--u)), 16px); /* 16px or more, or iPhones zoom in when it is tapped */
   line-height: 1.1;
 }
 p.lower-tagline:empty { display: none; }
@@ -233,15 +233,15 @@ input.lower-tagline:focus { box-shadow: inset 0 calc(-0.3 * var(--u)) 0 rgb(255 
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: calc(1 * var(--u));
-  padding: calc(0.8 * var(--u)) calc(1.8 * var(--u));
+  gap: 0.67em;
+  padding: 0.53em 1.2em;
   border: 0;
   border-radius: 999px;
   background: rgb(255 255 255 / 0.94);
   color: var(--ink);
   font-family: var(--font-text);
   font-weight: 600;
-  font-size: calc(1.5 * var(--u));
+  font-size: max(calc(1.5 * var(--u)), 16px);
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
@@ -275,7 +275,7 @@ input.lower-tagline:focus { box-shadow: inset 0 calc(-0.3 * var(--u)) 0 rgb(255 
   padding: 0.3em 0;
   border-radius: 999px;
   font-weight: 600;
-  font-size: calc(1.5 * var(--u));
+  font-size: max(calc(1.5 * var(--u)), 14px);
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--paper-dim);
@@ -314,14 +314,14 @@ input.lower-tagline:focus { box-shadow: inset 0 calc(-0.3 * var(--u)) 0 rgb(255 
   box-shadow: inset 0 0 0 calc(0.1 * var(--u)) rgb(255 255 255 / 0.3);
 }
 .language-switch button {
-  padding: calc(0.65 * var(--u)) calc(1.4 * var(--u));
+  padding: 0.46em 1em;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--paper-dim);
   font-family: var(--font-text);
   font-weight: 600;
-  font-size: calc(1.4 * var(--u));
+  font-size: max(calc(1.4 * var(--u)), 14px);
   line-height: 1;
   cursor: pointer;
 }
@@ -380,7 +380,7 @@ input.lower-tagline:focus { box-shadow: inset 0 calc(-0.3 * var(--u)) 0 rgb(255 
 .wrap-note {
   margin: 0;
   font-weight: 600;
-  font-size: calc(1.8 * var(--u));
+  font-size: max(calc(1.8 * var(--u)), 15px);
   color: var(--paper-dim);
 }
 
@@ -389,6 +389,57 @@ input.lower-tagline:focus { box-shadow: inset 0 calc(-0.3 * var(--u)) 0 rgb(255 
 @media (orientation: portrait) {
   .strip { right: calc(5 * var(--u)); width: auto; }
   .lower-third { max-width: calc(90 * var(--u)); }
+}
+
+/* --- Phones held upright: stack things that sit side by side on a wide screen --- */
+
+@media (orientation: portrait) and (max-width: 700px) {
+  /* The strip starts under the channel bug, and on the start screen under the language switch too. */
+  .strip { top: calc(4 * var(--u) + 26px); }
+  #screen-start .strip { top: calc(7.2 * var(--u) + 48px); }
+  .shade-top { height: max(calc(26 * var(--u)), 34vh); }
+  .note { text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
+
+  /* The name tag spans the screen, with the buttons underneath instead of beside it. */
+  .lower-third {
+    right: calc(5 * var(--u));
+    bottom: calc(5 * var(--u) + 64px);
+    max-width: none;
+  }
+  #start-button,
+  .actions {
+    right: calc(5 * var(--u));
+    bottom: calc(5 * var(--u));
+  }
+  input.lower-name,
+  input.lower-tagline {
+    box-sizing: border-box;
+    field-sizing: fixed;
+    text-overflow: ellipsis;
+  }
+  input.lower-name { width: 100%; }
+  input.lower-tagline { width: calc(100% - 1.6 * var(--u)); }
+  .wrap { right: calc(5 * var(--u)); max-width: none; }
+}
+
+/* --- Online: guests on their own phones and laptops --- */
+
+/* The film is landscape, so phones held upright get a nudge to turn sideways. */
+.rotate-hint { display: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate-hint { display: block; color: var(--paper); }
+}
+
+/* Keyboard hints mean nothing on a touch screen. */
+@media (hover: none) {
+  .pill kbd { display: none; }
+}
+
+/* The code page: the booth without a camera behind it. */
+.booth.is-access {
+  background:
+    radial-gradient(90% 70% at 75% 35%, rgb(255 47 125 / 0.22), transparent 70%),
+    linear-gradient(160deg, #1d1622, #08060c 65%);
 }
 
 @media (prefers-reduced-motion: reduce) {

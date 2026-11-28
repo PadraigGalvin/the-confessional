@@ -3,9 +3,17 @@
 
 import { STRINGS } from './strings.js';
 
-export function mediaConstraints(cameraId, microphoneId) {
+// `facingMode` "user" asks phones for the selfie camera. The booth leaves it out, so a
+// laptop with a USB webcam still gets the system default rather than its built-in camera.
+export function mediaConstraints(cameraId, microphoneId, facingMode) {
   return {
-    video: { deviceId: cameraId && { exact: cameraId }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+    video: {
+      deviceId: cameraId && { exact: cameraId },
+      facingMode,
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      frameRate: { ideal: 30 },
+    },
     // Nothing plays through the speakers, so echo cancellation would only degrade the audio.
     // Auto gain is off because Chrome implements it by turning up the system mic volume,
     // which over a weekend ends up maxed out and recording mostly fan noise.

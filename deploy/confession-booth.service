@@ -1,0 +1,50 @@
+# Runs the booth online, as a systemd service. See "Running it online" in README.md.
+#
+#   sudo cp deploy/confession-booth.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now confession-booth
+#
+# Change BOOTH_URL to your address first. After editing this file again, run
+# sudo systemctl daemon-reload && sudo systemctl restart confession-booth
+
+[Unit]
+Description=Confession booth, online
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The code, cloned from git. Its config.json and questions.txt are only the starting point.
+WorkingDirectory=/opt/confession-booth
+ExecStart=/usr/bin/node /opt/confession-booth/server.js
+
+Environment=BOOTH_MODE=online
+# Only the reverse proxy on this server talks to the booth, on this port.
+Environment=BOOTH_HOST=127.0.0.1
+Environment=BOOTH_PORT=3000
+# The address guests use, for the links printed when the booth starts.
+Environment=BOOTH_URL=https://booth.galvin.io
+# config.json, questions.txt, access.json and recordings/ live here, apart from the code.
+Environment=BOOTH_DATA_DIR=/var/lib/confession-booth
+# Session folders are named with the date and time in this time zone.
+Environment=TZ=Europe/Paris
+
+# Its own user, made up by systemd, which can only write to /var/lib/confession-booth.
+DynamicUser=yes
+StateDirectory=confession-booth
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
