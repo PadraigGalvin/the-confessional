@@ -10,6 +10,7 @@ It runs on one computer (Linux or Windows): a small Node server writes the recor
 - Google Chrome (or Microsoft Edge on Windows)
 - A webcam and microphone
 - [ffmpeg](https://ffmpeg.org), only for making the film after the weekend
+- Optional, for the film: [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet/releases)'s `deep-filter` program in `bin/`, to lift voices out of the party noise
 
 There are no npm packages to install.
 
@@ -121,12 +122,22 @@ The other columns you can change:
 | `start` / `end` | Trim the clip, in seconds from its start, like `3` or `12.5` (or `1:05`). Most answers start with a few seconds of the guest reading the question, so trimming `start` makes the film much snappier. |
 | `name` / `tagline` | What the name tag says. Fix typos or capitals here. |
 | `card` | The question card shown before the clip, in each language with `\|` between them, as in `questions.txt`. The first is shown big and the others underneath. Clear it for no card. Consecutive clips with the same card share one, so to build an "everyone answers X" montage, number those clips one after the other. French and English answers to the same question have the same card. You can also put different words on the card than the guest was asked… |
+| `zoom` | Reframe the clip. `1.2` zooms 20% into the middle of the picture. `1.2 50 70` zooms in on the point 50% across and 70% down, for guests sitting low or off to one side. Up to `3`, but the picture gets soft beyond about `1.4` |
+| `look` | How the clip is graded: `levels`, `colour` or `none` (see below). Leave it empty for `autoGrade` in `config.json` |
 
 To add a chapter heading, like "Et maintenant… les toasts | And now… the toasts", add a row with just an `order` and a `card`. You can also add your own videos, like phone footage from the weekend, by adding a row with a `file` path (relative to `recordings/`, or a full path).
 
 Run `npm run compile` as often as you like. Each piece is rendered once and kept in `compilation/cache/`, so after you change the order or a trim, only the changed pieces are redone. Clips recorded after the spreadsheet was made are added to the bottom, and nothing you've typed is lost. To skip a clip, leave its `order` empty rather than deleting the row, because deleted rows come back at the bottom. Delete `compilation/cache/` to free up disk space once the film is done.
 
 `npm run compile -- --all` makes a film of every clip in spreadsheet order, ignoring `order`. It's a quick way to check the titles and the look.
+
+The lighting changes over a weekend: lamps get moved, the camera's automatic exposure does its own thing, and the night gets darker and warmer. So each session can be graded to match the others, from measurements of all its clips. There are three looks, set for the whole film with `autoGrade` and for any clip in its `look` column:
+
+- `levels` (the default): brightness and contrast only. Washed-out sessions come down and dark ones come up, blacks get a little deeper where the picture looks milky, and whites stay white. Colours stay as they were.
+- `colour`: levels, plus most of any colour cast taken out, like the orange of lamps late at night. Use it where the colour is clearly off, not for everyone: a guest in a bright yellow shirt looks like a colour cast too, and would turn blue.
+- `none`: the clip as recorded.
+
+Parts of the picture that the camera recorded as pure white stay white, as there's nothing left in them to bring back. `npm run compile -- --looks` shows every session in all three looks side by side in `compilation/looks/index.html`, without making the film.
 
 Settings, in the `compilation` section of `config.json`:
 
@@ -139,16 +150,43 @@ Settings, in the `compilation` section of `config.json`:
 | `outroNote` | `"Avec l'amour de tous ceux… \| Love from everyone…"` | The lines under it, one per language |
 | `lowerThirdSeconds` | `6` | How long the name tag stays up at the start of each answer |
 | `normalizeAudio` | `true` | Level every answer's volume |
+| `cleanAudio` | `true` | Make voices clearer: cut low rumble and the webcam mic's boominess, repair clipped peaks, bring voices forward and even them out a little |
+| `voiceIsolation` | `18` | How many dB of party noise to take out from behind each voice with DeepFilterNet. 18 keeps a little atmosphere, 100 takes it all out (voices can then sound processed), 0 turns it off. Needs `deep-filter` in `bin/`, or its path in `DEEP_FILTER`. Each clip is done once and cached, so changing a trim doesn't redo it |
+| `autoGrade` | `"levels"` | How booth clips are graded so the lighting matches from one session to the next: `"levels"`, `"colour"` or `"none"` (see above). A clip's `look` column overrides it. Your own videos added to the running order are left as they are |
 
 On a recent laptop, rendering takes about 40% of the film's length: a 15-minute film takes about 6 minutes the first time.
 
+### Finding the best moments
+
+```
+npm run transcribe
+```
+
+This writes down what everyone said, with timestamps, so you can pick clips and trims by reading instead of watching every clip. Everything goes in `compilation/transcripts/transcripts.md`, session by session, with each phrase's time in seconds, ready for the `start` and `end` columns. Each clip also gets its own `.srt` subtitle file (to watch it with subtitles in VLC) and a `.jsonl` file with the same timings.
+
+- It needs an ffmpeg built with Whisper (ffmpeg 8 or newer; on Windows, `winget install Gyan.FFmpeg` installs one) and a Whisper model in `models/whisper/`. `ggml-large-v3-turbo-q5_0.bin` (574 MB) from [whisper.cpp's models](https://huggingface.co/ggerganov/whisper.cpp) handles French and English well. Or set `WHISPER_MODEL` to a model somewhere else.
+- It's slow without a graphics card: on a 2019 laptop, 90 minutes of clips take about 2½ hours. Run it again to carry on where it stopped. `transcripts.md` is updated after every clip, so you can start reading straight away.
+- Each clip is transcribed in the language its guest picked. If someone picked French but answered in English, redo their clips with `npm run transcribe -- <part of the folder name> --language en`.
+
 ### Editing by hand instead
+
+```
+npm run export
+```
+
+This makes an editing kit in `compilation/edit-kit/` for finishing the film in an editor like Kdenlive. It includes:
+
+- Every clip, whole, with the film's corrections: graded, cleaned-up voice, 1920×1080 at 30 fps. Each clip keeps its original sound as a second track.
+- Every graphic as a PNG: the bug, name tags, cards, titles, and the teasing captions from `compilation/captions.csv`.
+- The draft film as a Kdenlive project, ready to adjust, and as a spreadsheet of every in and out point.
+
+Its `README.md` explains how to use it. The first run is slow: on a 2019 laptop, 90 minutes of clips take about an hour, making 3.4 GB. Running it again only redoes what changed.
 
 ```
 npm run prep
 ```
 
-This converts every clip into a constant-frame-rate H.264/AAC MP4 in `recordings-for-edit/`, with the same folder layout, `session.json` files and `index.csv`. Browser recordings use a variable frame rate, which Premiere and DaVinci Resolve can mishandle: audio drifts out of sync on the timeline. Edit from `recordings-for-edit/`, not `recordings/`. If you run it again, it skips clips that are already converted. You don't need this for `npm run compile`, which reads `recordings/` directly.
+Without corrections, this converts every clip into a constant-frame-rate H.264/AAC MP4 in `recordings-for-edit/`, with the same folder layout, `session.json` files and `index.csv`. Browser recordings use a variable frame rate, which Premiere and DaVinci Resolve can mishandle: audio drifts out of sync on the timeline. Edit from `recordings-for-edit/`, not `recordings/`. If you run it again, it skips clips that are already converted. You don't need this for `npm run compile`, which reads `recordings/` directly.
 
 ## Before the party
 

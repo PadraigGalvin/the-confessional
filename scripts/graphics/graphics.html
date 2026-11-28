@@ -162,6 +162,44 @@
       text-transform: uppercase;
     }
     .credits-names li { break-inside: avoid; }
+
+    /* --- Teasing caption: a tilted tag in the top left, opposite the bug --- */
+
+    .caption {
+      position: absolute;
+      left: calc(5 * var(--u));
+      top: calc(4 * var(--u));
+      display: grid;
+      justify-items: start;
+      max-width: calc(50 * var(--u));
+      rotate: -2deg;
+      transform-origin: left top;
+      filter: drop-shadow(0 calc(0.3 * var(--u)) calc(0.8 * var(--u)) rgb(0 0 0 / 0.4));
+    }
+    .caption-text {
+      margin: 0;
+      padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)) calc(0.45 * var(--u));
+      background: var(--pink);
+      color: var(--paper);
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: calc(3.4 * var(--u));
+      line-height: 1;
+      text-transform: uppercase;
+      text-wrap: balance;
+    }
+    .caption-translation {
+      margin: 0 0 0 calc(1.4 * var(--u));
+      padding: calc(0.5 * var(--u)) calc(1.2 * var(--u));
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-text);
+      font-weight: 600;
+      font-size: calc(1.7 * var(--u));
+      line-height: 1.1;
+      white-space: pre-line;
+    }
+    .caption-translation:empty { display: none; }
   </style>
 </head>
 <body>
@@ -215,6 +253,11 @@
       </div>
     </section>
 
+    <div class="caption" id="caption" hidden>
+      <p class="caption-text" id="caption-text"></p>
+      <p class="caption-translation" id="caption-translation"></p>
+    </div>
+
     <div class="layer framed" id="frame" hidden></div>
   </main>
 
@@ -222,7 +265,7 @@
     const $ = (id) => document.getElementById(id);
     const booth = $('booth');
     const LAYERS = ['mosaic-layer', 'card-layer', 'freeze-frame', 'shade-bottom', 'bug', 'frame',
-      'screen-card', 'screen-intro', 'screen-thanks', 'screen-credits'];
+      'screen-card', 'screen-intro', 'screen-thanks', 'screen-credits', 'caption'];
     const FONTS = ['500 1em Barlow', '600 1em Barlow', '700 1em "Barlow Condensed"', '800 1em "Barlow Condensed"'];
 
     const unit = () => Math.max(innerWidth / 100, 6); // matches --u in style.css
@@ -349,6 +392,14 @@
         list.style.columnCount = names.length <= 6 ? 1 : names.length <= 16 ? 2 : names.length <= 33 ? 3 : 4;
         fit(list, { size: 5, min: 1.4, maxWidth: 90, maxHeight: 40 });
         return fillMosaic(stills);
+      },
+
+      // A teasing caption over an answer, on a transparent background, with any
+      // translations underneath.
+      caption({ text, translations = [] }) {
+        showOnly('caption');
+        $('caption-text').textContent = text;
+        $('caption-translation').textContent = translations.join('\n');
       },
     };
 

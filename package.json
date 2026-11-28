@@ -11,6 +11,8 @@
     "start": "node server.js",
     "booth": "node scripts/start-booth.js",
     "prep": "node scripts/prep-for-edit.js",
-    "compile": "node scripts/compile.js"
+    "compile": "node scripts/compile.js",
+    "export": "node scripts/compile.js --export",
+    "transcribe": "node scripts/transcribe.js"
   }
 }

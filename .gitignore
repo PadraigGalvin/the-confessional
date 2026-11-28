@@ -5,3 +5,6 @@ compilation/
 .booth-browser-profile/
 .claude/
 .playwright-mcp/
+models/
+bin/
+music/
