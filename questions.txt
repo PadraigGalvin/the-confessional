@@ -19,29 +19,14 @@
 # and the gaps are filled from the other [funny] and [cute] questions.
 
 [funny]
-Avoue : quel secret tu n'as jamais dit à {birthday} ? | Confess: what's a secret you've never told {birthday}?
 Donne à {birthday} un très mauvais conseil pour l'année qui vient. | Give {birthday} one piece of terrible advice for the next year.
 Donne à {birthday} ton meilleur conseil pour l'année qui vient. | Give {birthday} your best advice for the next year.
-Si {birthday} et toi braquiez une banque, qui conduirait la voiture et qui se ferait prendre en premier ? | If you and {birthday} robbed a bank, who drives the getaway car and who gets caught first?
 Où et comment imagines-tu {birthday} dans dix ans ? | What will {birthday} be doing in ten years?
 Quel est le truc le plus rebelle que tu aies fait ado ? | What's the most rebellious thing you did as a teenager?
-Qui, à cette fête, survivrait le plus longtemps à une apocalypse zombie ? Et qui y passerait en premier ? | Who at this party would survive longest in a zombie apocalypse? Who goes first?
-Quelle est ta peur la plus irrationnelle ? | What's your most irrational fear?
-Si ce week-end était un film, quel serait son titre ? | If this weekend were a film, what would it be called?
-C'est quoi, ton talent caché ? Montre-nous. | What's your hidden talent? Show us.
 Quelle est la plus grosse bêtise que vous ayez faite ensemble, {birthday} et toi ? | What's the worst thing you and {birthday} have ever got up to together?
 Quel est le pire défaut de {birthday} ? | What's {birthday}'s worst flaw?
-Si {birthday} était un film, quel serait son titre ? | If {birthday} were a film, what would it be called?
-Si tu devais commettre un crime avec {birthday}, quel serait-il ? | If you had to commit a crime with {birthday}, what would it be?
-Si {birthday} gagnait 10 millions d'euros, quelle serait sa première dépense ? | If {birthday} won €10 million, what would they buy first?
-Si tu gagnais 10 millions d'euros, est-ce que tu le dirais à {birthday} ? Et qu'est-ce que tu en ferais ? | If you won €10 million, would you tell {birthday}? And what would you do with it?
 Si {birthday} devait se réincarner en animal, ce serait lequel ? | If {birthday} were reincarnated as an animal, which one would it be?
-Propose un titre pour la prochaine chanson de {birthday}. | Come up with a title for {birthday}'s next song.
-
-# Suggested by others
 Imagine : tu te réveilles au milieu de la jungle, et tu vois {birthday} qui se réveille pas loin. Tu te dis quoi ? | You wake up in the middle of the jungle, and {birthday} is waking up nearby. What's your first thought?
-Si {birthday} était une peluche ou un jouet, elle ressemblerait à quoi ? | If {birthday} were a teddy or a toy, what would it look like?
-Si tu pouvais entendre les pensées de Sushi, le chat de {birthday}, ça ressemblerait à quoi ? | If you could read the mind of Sushi, {birthday}'s cat, what would you hear?
 Quel est ton premier souvenir de fête avec {birthday} ? | What's your earliest memory of partying with {birthday}?
 Raconte ta soirée la plus folle avec {birthday}. | Tell us about your wildest night out with {birthday}.
 
@@ -51,7 +36,6 @@ Décris {birthday} en trois mots. | Describe {birthday} in three words.
 Chante « Joyeux anniversaire » à {birthday}, dans le style que tu veux. | Sing happy birthday to {birthday}, in any style you like.
 Quel est ton meilleur souvenir avec {birthday} ? | What's your favourite memory with {birthday}?
 Quelle est la plus belle chose que {birthday} ait faite pour toi ? | What's the nicest thing {birthday} has ever done for you?
-Quel a été le meilleur moment du week-end jusqu'ici ? | What's been the best moment of this weekend so far?
 Quel petit truc suffit à illuminer ta journée ? | What's a small thing that always makes your day?
 
 # Suggested by others
