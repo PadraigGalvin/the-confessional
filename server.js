@@ -869,7 +869,7 @@ function exitWith(message) {
 seedDataDir();
 const startupConfig = loadConfig();
 // mode, host and port can also be set with BOOTH_MODE, BOOTH_HOST and BOOTH_PORT, as in
-// deploy/confession-booth.service. Like recordingsDir, they need a restart.
+// deploy/confessional.service. Like recordingsDir, they need a restart.
 // Not in DEFAULTS, so saving the settings doesn't write it into config.json.
 const MODE = process.env.BOOTH_MODE || startupConfig.mode || 'booth';
 if (!MODES.includes(MODE)) exitWith(`mode must be "booth" or "online", not "${MODE}"`);

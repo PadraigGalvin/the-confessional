@@ -124,7 +124,7 @@ There are two, in `access.json`, made up the first time the server starts:
 - The **guest code** opens the booth.
 - The **organiser's code** opens the booth, the settings page and the recordings.
 
-When the server starts, it prints both links. On the server, `sudo journalctl -u confession-booth | grep link` shows them again, and the settings page has the guest link with a **Copy** button.
+When the server starts, it prints both links. On the server, `sudo journalctl -u confessional | grep link` shows them again, and the settings page has the guest link with a **Copy** button.
 
 Codes ignore capitals, spaces and dashes. To choose your own, edit `access.json` (the guest code needs at least 6 letters or digits, the organiser's at least 10), then restart the booth. Changing a code signs out everyone who used the old one, and the old link stops working. After 10 wrong codes, an address has to wait 15 minutes.
 
@@ -136,13 +136,13 @@ These steps are for an Ubuntu server with systemd. Only the booth itself runs th
 
 1. **Point a subdomain at the server**, like `booth.galvin.io`: an `A` record with the server's IPv4 address, and an `AAAA` record for IPv6 if it has one.
 2. **Install Node.js 20 or newer.** Check with `node --version`. If Ubuntu's own package is new enough, `sudo apt install nodejs` will do. Otherwise, use [NodeSource](https://github.com/nodesource/distributions). The service expects it at `/usr/bin/node`.
-3. **Put the code in `/opt/confession-booth`**, with `sudo git clone <this repo> /opt/confession-booth`.
-4. **Start the booth.** In `deploy/confession-booth.service`, set `BOOTH_URL` to your address, then:
+3. **Put the code in `/opt/confessional`**, with `sudo git clone <this repo> /opt/confessional`.
+4. **Start the booth.** In `deploy/confessional.service`, set `BOOTH_URL` to your address, then:
    ```
-   sudo cp /opt/confession-booth/deploy/confession-booth.service /etc/systemd/system/
+   sudo cp /opt/confessional/deploy/confessional.service /etc/systemd/system/
    sudo systemctl daemon-reload
-   sudo systemctl enable --now confession-booth
-   sudo journalctl -u confession-booth
+   sudo systemctl enable --now confessional
+   sudo journalctl -u confessional
    ```
    The log shows the two links. The booth runs as its own user, can only write to its data folder, restarts if it crashes, and starts when the server boots. It only listens on `127.0.0.1:3000`, so nothing outside the server can reach it except through the next step.
 5. **Add HTTPS** with a reverse proxy, which gets a free certificate from Let's Encrypt:
@@ -152,11 +152,11 @@ These steps are for an Ubuntu server with systemd. Only the booth itself runs th
    If the firewall is on, open the web ports: `sudo ufw allow 80,443/tcp`.
 6. **Try it.** Open the organiser link, set the birthday name and questions, and check that the questions suit a video recorded at home rather than a party. Then record a test session on your phone and watch it from the settings page. Test sessions can stay: just leave them out of the running order.
 
-The data folder, `/var/lib/confession-booth`, holds `config.json`, `questions.txt`, `access.json` and `recordings/`. It starts with a copy of the repo's `config.json` and `questions.txt`. After that, the settings page edits the copies there, so updating the code never touches them.
+The data folder, `/var/lib/confessional`, holds `config.json`, `questions.txt`, `access.json` and `recordings/`. It starts with a copy of the repo's `config.json` and `questions.txt`. After that, the settings page edits the copies there, so updating the code never touches them.
 
-The service file sets what needs a restart to change: `BOOTH_MODE`, `BOOTH_HOST`, `BOOTH_PORT`, `BOOTH_URL` (only used for the links in the log), `BOOTH_DATA_DIR` and `TZ` (the time zone for session folder names). After editing it, run `sudo systemctl daemon-reload && sudo systemctl restart confession-booth`.
+The service file sets what needs a restart to change: `BOOTH_MODE`, `BOOTH_HOST`, `BOOTH_PORT`, `BOOTH_URL` (only used for the links in the log), `BOOTH_DATA_DIR` and `TZ` (the time zone for session folder names). After editing it, run `sudo systemctl daemon-reload && sudo systemctl restart confessional`.
 
-**Updating the code:** `cd /opt/confession-booth && sudo git pull && sudo systemctl restart confession-booth`. Check the settings page first: if someone shows as "Recording now", wait for them to finish. A restart closes their session as `interrupted`. What they'd already sent is kept, but the rest of their answers won't save.
+**Updating the code:** `cd /opt/confessional && sudo git pull && sudo systemctl restart confessional`. Check the settings page first: if someone shows as "Recording now", wait for them to finish. A restart closes their session as `interrupted`. What they'd already sent is kept, but the rest of their answers won't save.
 
 **Video quality:** guests upload while they record, so 2.5 Mbps needs about 2.7 Mbps of upload speed to keep up. Many home connections have less, and they'll wait at the end while the rest is sent. 1.5 Mbps on the settings page is a good compromise.
 

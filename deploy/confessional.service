@@ -1,11 +1,11 @@
 # Runs the booth online, as a systemd service. See "Running it online" in README.md.
 #
-#   sudo cp deploy/confession-booth.service /etc/systemd/system/
+#   sudo cp deploy/confessional.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
-#   sudo systemctl enable --now confession-booth
+#   sudo systemctl enable --now confessional
 #
 # Change BOOTH_URL to your address first. After editing this file again, run
-# sudo systemctl daemon-reload && sudo systemctl restart confession-booth
+# sudo systemctl daemon-reload && sudo systemctl restart confessional
 
 [Unit]
 Description=Confession booth, online
@@ -15,8 +15,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 # The code, cloned from git. Its config.json and questions.txt are only the starting point.
-WorkingDirectory=/opt/confession-booth
-ExecStart=/usr/bin/node /opt/confession-booth/server.js
+WorkingDirectory=/opt/confessional
+ExecStart=/usr/bin/node /opt/confessional/server.js
 
 Environment=BOOTH_MODE=online
 # Only the reverse proxy on this server talks to the booth, on this port.
@@ -25,13 +25,13 @@ Environment=BOOTH_PORT=3000
 # The address guests use, for the links printed when the booth starts.
 Environment=BOOTH_URL=https://booth.galvin.io
 # config.json, questions.txt, access.json and recordings/ live here, apart from the code.
-Environment=BOOTH_DATA_DIR=/var/lib/confession-booth
+Environment=BOOTH_DATA_DIR=/var/lib/confessional
 # Session folders are named with the date and time in this time zone.
 Environment=TZ=Europe/Paris
 
-# Its own user, made up by systemd, which can only write to /var/lib/confession-booth.
+# Its own user, made up by systemd, which can only write to /var/lib/confessional.
 DynamicUser=yes
-StateDirectory=confession-booth
+StateDirectory=confessional
 StateDirectoryMode=0700
 NoNewPrivileges=yes
 ProtectSystem=strict
